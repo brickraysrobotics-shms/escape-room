@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Game Master Console</title>
+<style>
+  :root{
+    --bg:#14110d;
+    --panel:#1e1a14;
+    --panel-2:#241f18;
+    --ink:#ede6d8;
+    --ink-dim:#a89d87;
+    --amber:#e3a63d;
+    --red:#c1443b;
+    --teal:#4f7f7c;
+    --line:#3a342a;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);
+    font-family:'IBM Plex Sans',system-ui,sans-serif;height:100%;}
+  #root{min-height:100vh;}
+
+  .mono{font-family:'Share Tech Mono','IBM Plex Mono',monospace;}
+
+  .mode-select{display:flex;flex-direction:column;align-items:center;justify-content:center;
+    min-height:100vh;gap:40px;background:
+    repeating-linear-gradient(135deg, rgba(227,166,61,0.04) 0 2px, transparent 2px 12px), var(--bg);}
+  .mode-select h1{font-family:'Bebas Neue','Oswald',sans-serif;font-size:clamp(32px,6vw,64px);
+    letter-spacing:0.08em;margin:0;color:var(--amber);text-align:center;}
+  .mode-select p{color:var(--ink-dim);margin:0 0 10px;text-align:center;max-width:480px;font-size:14px;line-height:1.6;}
+  .mode-buttons{display:flex;gap:24px;flex-wrap:wrap;justify-content:center;}
+  .mode-btn{background:var(--panel);border:1px solid var(--line);color:var(--ink);
+    padding:28px 40px;border-radius:4px;cursor:pointer;font-size:16px;
+    font-family:'Bebas Neue','Oswald',sans-serif;letter-spacing:0.06em;
+    display:flex;flex-direction:column;align-items:center;gap:8px;transition:border-color .15s,transform .15s;}
+  .mode-btn:hover{border-color:var(--amber);transform:translateY(-2px);}
+  .mode-btn span{font-family:'IBM Plex Sans',sans-serif;font-size:12px;letter-spacing:0.02em;color:var(--ink-dim);}
+
+  .controller{max-width:640px;margin:0 auto;padding:24px 20px 80px;}
+  .ctl-header{display:flex;justify-content:space-between;align-items:baseline;
+    border-bottom:2px dashed var(--line);padding-bottom:14px;margin-bottom:22px;}
+  .ctl-header h1{font-family:'Bebas Neue','Oswald',sans-serif;font-size:26px;letter-spacing:0.06em;
+    color:var(--amber);margin:0;}
+  .tag{font-size:10px;letter-spacing:0.14em;color:var(--ink-dim);text-transform:uppercase;}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:18px;margin-bottom:18px;}
+  .card h2{font-family:'Bebas Neue','Oswald',sans-serif;font-size:15px;letter-spacing:0.1em;
+    color:var(--ink-dim);text-transform:uppercase;margin:0 0 14px;
+    border-left:3px solid var(--amber);padding-left:10px;}
+
+  .timer-readout{font-size:42px;text-align:center;margin:6px 0 18px;letter-spacing:0.05em;}
+  .timer-readout.low{color:var(--red);}
+  .row{display:flex;gap:10px;flex-wrap:wrap;}
+  .row + .row{margin-top:10px;}
+
+  button{font-family:'IBM Plex Sans',sans-serif;font-size:13px;cursor:pointer;
+    border-radius:4px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);
+    padding:10px 14px;transition:border-color .15s,background .15s;}
+  button:hover{border-color:var(--amber);}
+  button.primary{background:var(--amber);color:#1a1408;border-color:var(--amber);font-weight:600;}
+  button.primary:hover{opacity:0.9;}
+  button.danger{border-color:var(--red);color:var(--red);}
+  button.danger:hover{background:rgba(193,68,59,0.12);}
+  button:disabled{opacity:0.35;cursor:not-allowed;}
+  button.small{padding:6px 10px;font-size:12px;}
+
+  input[type=number],input[type=text],textarea,select{
+    width:100%;background:var(--bg);border:1px solid var(--line);color:var(--ink);
+    padding:9px 10px;border-radius:4px;font-family:'IBM Plex Sans',sans-serif;font-size:13px;}
+  textarea{resize:vertical;min-height:56px;}
+  label{display:block;font-size:11px;letter-spacing:0.06em;text-transform:uppercase;
+    color:var(--ink-dim);margin-bottom:6px;}
+  .field{margin-bottom:12px;}
+
+  .cue-item{display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 0;border-bottom:1px solid var(--line);}
+  .cue-item:last-child{border-bottom:none;}
+  .cue-meta{display:flex;flex-direction:column;gap:2px;overflow:hidden;}
+  .cue-title{font-size:13px;}
+  .cue-type{font-size:10px;text-transform:uppercase;letter-spacing:0.08em;color:var(--teal);}
+  .cue-actions{display:flex;gap:6px;flex-shrink:0;}
+  .empty{color:var(--ink-dim);font-size:12px;font-style:italic;}
+
+  .live-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:4px;
+    background:rgba(227,166,61,0.1);border:1px solid var(--amber);font-size:12px;margin-bottom:18px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--amber);animation:pulse 1.4s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.3;}}
+
+  .conn-status{position:fixed;bottom:14px;right:16px;font-size:11px;color:var(--ink-dim);
+    display:flex;align-items:center;gap:6px;}
+  .conn-dot{width:7px;height:7px;border-radius:50%;background:var(--red);}
+  .conn-dot.ok{background:#5ea86b;}
+
+  .stage{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;
+    position:relative;overflow:hidden;}
+  .stage-idle{background:
+    radial-gradient(ellipse at center, rgba(227,166,61,0.06), transparent 60%), var(--bg);}
+  .big-clock{font-size:min(24vw,260px);line-height:1;letter-spacing:0.03em;color:var(--amber);}
+  .big-clock.low{color:var(--red);animation:flash 1s infinite;}
+  @keyframes flash{0%,100%{opacity:1;}50%{opacity:0.4;}}
+  .stage-label{font-family:'Bebas Neue','Oswald',sans-serif;letter-spacing:0.2em;
+    color:var(--ink-dim);font-size:18px;margin-top:10px;text-transform:uppercase;}
+
+  .corner-timer{position:fixed;top:22px;right:28px;font-size:28px;color:var(--ink);
+    background:rgba(20,17,13,0.7);border:1px solid var(--line);border-radius:4px;padding:6px 14px;
+    z-index:5;}
+  .corner-timer.low{color:var(--red);}
+
+  .overlay-video{width:100vw;height:100vh;object-fit:contain;background:#000;}
+  .overlay-hint{max-width:900px;padding:60px;text-align:center;}
+  .overlay-hint .eyebrow{font-family:'Bebas Neue','Oswald',sans-serif;letter-spacing:0.3em;
+    color:var(--amber);font-size:18px;margin-bottom:20px;}
+  .overlay-hint .content{font-size:clamp(24px,4vw,44px);line-height:1.4;}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+(function(){
+  const root = document.getElementById('root');
+  const socket = io();
+
+  const DEFAULT_TIMER = { status:'idle', totalSeconds:3600, remainingSeconds:3600, endTimestamp:null };
+  const DEFAULT_OVERLAY = { type:'none', title:'', content:'', startedAt:null };
+
+  let timerState = DEFAULT_TIMER;
+  let overlayState = DEFAULT_OVERLAY;
+  let cueLibrary = [];
+  let connected = false;
+
+  function fmt(sec){
+    sec = Math.max(0, Math.round(sec));
+    const m = Math.floor(sec/60), s = sec%60;
+    return String(m).padStart(2,'0') + ':' + String(s).padStart(2,'0');
+  }
+  function liveRemaining(timer){
+    if(timer.status === 'running' && timer.endTimestamp){
+      return Math.max(0, Math.round((timer.endTimestamp - Date.now())/1000));
+    }
+    return timer.remainingSeconds;
+  }
+  function escapeHtml(s){
+    return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  socket.on('connect', () => { connected = true; updateConnDot(); });
+  socket.on('disconnect', () => { connected = false; updateConnDot(); });
+  function updateConnDot(){
+    const dot = document.getElementById('conn-dot');
+    const label = document.getElementById('conn-label');
+    if(dot) dot.classList.toggle('ok', connected);
+    if(label) label.textContent = connected ? 'Connected' : 'Reconnecting...';
+  }
+
+  socket.on('state:full', (data) => {
+    timerState = data.timer; overlayState = data.overlay; cueLibrary = data.cueLibrary;
+    refreshCueListIfPresent();
+    handleOverlayChange();
+  });
+  socket.on('state:timer', (t) => { timerState = t; });
+  socket.on('state:overlay', (o) => {
+    overlayState = o;
+    handleOverlayChange();
+  });
+  socket.on('state:cues', (c) => { cueLibrary = c; refreshCueListIfPresent(); });
+
+  // ---------- routing ----------
+  function getMode(){
+    const h = window.location.hash.replace('#','');
+    if(h === 'controller' || h === 'display') return h;
+    return null;
+  }
+  window.addEventListener('hashchange', boot);
+  function goTo(mode){ window.location.hash = mode; }
+
+  function boot(){
+    const mode = getMode();
+    if(mode === 'controller') renderController();
+    else if(mode === 'display') renderDisplay();
+    else renderModeSelect();
+  }
+
+  function renderModeSelect(){
+    root.innerHTML = `
+      <div class="mode-select">
+        <div>
+          <h1>GAME MASTER CONSOLE</h1>
+          <p>Open this page on both laptops. Pick a mode for THIS window &mdash; they sync instantly over the network.</p>
+        </div>
+        <div class="mode-buttons">
+          <button class="mode-btn" id="btn-controller">CONTROL PANEL<span>Run the timer, cue hints & video</span></button>
+          <button class="mode-btn" id="btn-display">PLAYER DISPLAY<span>Big screen for the room</span></button>
+        </div>
+      </div>`;
+    document.getElementById('btn-controller').onclick = () => goTo('controller');
+    document.getElementById('btn-display').onclick = () => goTo('display');
+  }
+
+  // ---------- controller ----------
+  let ctlInterval = null;
+
+  function renderController(){
+    root.innerHTML = `
+      <div class="controller">
+        <div class="ctl-header"><h1>CONTROL PANEL</h1><span class="tag">Escape Room Console</span></div>
+        <div class="live-banner" id="live-banner" style="display:none;">
+          <div class="dot"></div><span id="live-banner-text"></span>
+        </div>
+        <div class="card">
+          <h2>Timer</h2>
+          <div class="timer-readout mono" id="ctl-clock">00:00</div>
+          <div class="field"><label>Set total time (minutes)</label>
+            <input type="number" id="minutes-input" min="1" value="60"></div>
+          <div class="row">
+            <button class="primary" id="btn-start">Start</button>
+            <button id="btn-pause">Pause</button>
+            <button id="btn-resume">Resume</button>
+            <button class="danger" id="btn-reset">Reset</button>
+          </div>
+          <div class="row">
+            <button class="small" id="btn-minus1">&minus; 1 min</button>
+            <button class="small" id="btn-plus1">+ 1 min</button>
+            <button class="small" id="btn-minus5">&minus; 5 min</button>
+            <button class="small" id="btn-plus5">+ 5 min</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Send to display now</h2>
+          <div class="field"><label>Video URL</label><input type="text" id="video-url" placeholder="https://...mp4"></div>
+          <div class="row"><button class="primary" id="btn-play-video">Play video</button></div>
+          <div class="field" style="margin-top:16px;"><label>Hint text</label>
+            <textarea id="hint-text" placeholder="Type a hint to show on the big screen..."></textarea></div>
+          <div class="row"><button class="primary" id="btn-show-hint">Show hint</button></div>
+          <div class="row" style="margin-top:14px;"><button class="danger" id="btn-clear-overlay">Clear display &rarr; back to timer</button></div>
+        </div>
+        <div class="card">
+          <h2>Cue library</h2>
+          <div id="cue-list"></div>
+          <div class="row" style="margin-top:14px;"><input type="text" id="lib-title" placeholder="Cue name"></div>
+          <div class="row"><select id="lib-type"><option value="hint">Hint</option><option value="video">Video</option></select></div>
+          <div class="row"><input type="text" id="lib-content" placeholder="Hint text or video URL"></div>
+          <div class="row"><button id="btn-save-cue">Save to library</button></div>
+        </div>
+      </div>
+      <div class="conn-status"><div class="conn-dot" id="conn-dot"></div><span id="conn-label">Connecting...</span></div>`;
+
+    document.getElementById('btn-start').onclick = () => {
+      const mins = parseFloat(document.getElementById('minutes-input').value) || 1;
+      const total = Math.round(mins*60);
+      socket.emit('timer:update', { status:'running', totalSeconds:total, remainingSeconds:total, endTimestamp: Date.now() + total*1000 });
+    };
+    document.getElementById('btn-pause').onclick = () => {
+      if(timerState.status !== 'running') return;
+      socket.emit('timer:update', { ...timerState, status:'paused', remainingSeconds: liveRemaining(timerState), endTimestamp:null });
+    };
+    document.getElementById('btn-resume').onclick = () => {
+      if(timerState.status !== 'paused') return;
+      socket.emit('timer:update', { ...timerState, status:'running', endTimestamp: Date.now() + timerState.remainingSeconds*1000 });
+    };
+    document.getElementById('btn-reset').onclick = () => {
+      socket.emit('timer:update', { status:'idle', totalSeconds:timerState.totalSeconds, remainingSeconds:timerState.totalSeconds, endTimestamp:null });
+    };
+    const adjust = (deltaSec) => {
+      if(timerState.status === 'running'){
+        const newEnd = Math.max(Date.now(), timerState.endTimestamp + deltaSec*1000);
+        socket.emit('timer:update', { ...timerState, endTimestamp:newEnd });
+      } else {
+        const newRem = Math.max(0, timerState.remainingSeconds + deltaSec);
+        socket.emit('timer:update', { ...timerState, remainingSeconds:newRem });
+      }
+    };
+    document.getElementById('btn-minus1').onclick = () => adjust(-60);
+    document.getElementById('btn-plus1').onclick = () => adjust(60);
+    document.getElementById('btn-minus5').onclick = () => adjust(-300);
+    document.getElementById('btn-plus5').onclick = () => adjust(300);
+
+    document.getElementById('btn-play-video').onclick = () => {
+      const url = document.getElementById('video-url').value.trim();
+      if(!url) return;
+      socket.emit('overlay:update', { type:'video', title:'Video', content:url, startedAt:Date.now() });
+    };
+    document.getElementById('btn-show-hint').onclick = () => {
+      const txt = document.getElementById('hint-text').value.trim();
+      if(!txt) return;
+      socket.emit('overlay:update', { type:'hint', title:'Hint', content:txt, startedAt:Date.now() });
+    };
+    document.getElementById('btn-clear-overlay').onclick = () => {
+      socket.emit('overlay:update', DEFAULT_OVERLAY);
+    };
+
+    document.getElementById('btn-save-cue').onclick = () => {
+      const title = document.getElementById('lib-title').value.trim();
+      const type = document.getElementById('lib-type').value;
+      const content = document.getElementById('lib-content').value.trim();
+      if(!title || !content) return;
+      const next = [...cueLibrary, { id: Date.now().toString(36), title, type, content }];
+      socket.emit('cues:update', next);
+      document.getElementById('lib-title').value = '';
+      document.getElementById('lib-content').value = '';
+    };
+
+    refreshCueListIfPresent();
+    updateConnDot();
+
+    function tick(){
+      const rem = liveRemaining(timerState);
+      const clockEl = document.getElementById('ctl-clock');
+      if(clockEl){ clockEl.textContent = fmt(rem); clockEl.classList.toggle('low', rem <= 60 && rem > 0); }
+      const startBtn = document.getElementById('btn-start');
+      const pauseBtn = document.getElementById('btn-pause');
+      const resumeBtn = document.getElementById('btn-resume');
+      if(pauseBtn) pauseBtn.disabled = timerState.status !== 'running';
+      if(resumeBtn) resumeBtn.disabled = timerState.status !== 'paused';
+      if(startBtn) startBtn.textContent = timerState.status === 'idle' ? 'Start' : 'Restart';
+
+      const banner = document.getElementById('live-banner');
+      const bannerText = document.getElementById('live-banner-text');
+      if(banner && bannerText){
+        if(overlayState.type === 'none'){ banner.style.display = 'none'; }
+        else{
+          banner.style.display = 'flex';
+          bannerText.textContent = `Live on display: ${overlayState.type.toUpperCase()} \u2014 ${overlayState.title || overlayState.content}`;
+        }
+      }
+    }
+    tick();
+    if(ctlInterval) clearInterval(ctlInterval);
+    ctlInterval = setInterval(tick, 300);
+  }
+
+  function refreshCueListIfPresent(){
+    const el = document.getElementById('cue-list');
+    if(!el) return;
+    if(cueLibrary.length === 0){ el.innerHTML = '<div class="empty">No saved cues yet.</div>'; return; }
+    el.innerHTML = cueLibrary.map(c => `
+      <div class="cue-item">
+        <div class="cue-meta"><div class="cue-title">${escapeHtml(c.title)}</div><div class="cue-type">${c.type}</div></div>
+        <div class="cue-actions">
+          <button class="small primary" data-fire="${c.id}">Fire</button>
+          <button class="small danger" data-del="${c.id}">Delete</button>
+        </div>
+      </div>`).join('');
+    el.querySelectorAll('[data-fire]').forEach(btn => {
+      btn.onclick = () => {
+        const cue = cueLibrary.find(c => c.id === btn.dataset.fire);
+        if(!cue) return;
+        socket.emit('overlay:update', { type:cue.type, title:cue.title, content:cue.content, startedAt:Date.now() });
+      };
+    });
+    el.querySelectorAll('[data-del]').forEach(btn => {
+      btn.onclick = () => {
+        socket.emit('cues:update', cueLibrary.filter(c => c.id !== btn.dataset.del));
+      };
+    });
+  }
+
+  // ---------- display ----------
+  let dispInterval = null;
+  let lastOverlayKey = null;
+
+  function renderDisplay(){
+    root.innerHTML = `<div class="stage stage-idle" id="stage"></div>
+      <div class="conn-status"><div class="conn-dot" id="conn-dot"></div><span id="conn-label">Connecting...</span></div>`;
+    lastOverlayKey = null;
+    renderStageIdle();
+    updateConnDot();
+
+    function tick(){
+      const rem = liveRemaining(timerState);
+      const clockEl = document.getElementById('main-clock');
+      if(clockEl){ clockEl.textContent = fmt(rem); clockEl.classList.toggle('low', rem <= 60); }
+      const cornerEl = document.getElementById('corner-clock');
+      if(cornerEl){ cornerEl.textContent = fmt(rem); cornerEl.classList.toggle('low', rem <= 60); }
+    }
+    tick();
+    if(dispInterval) clearInterval(dispInterval);
+    dispInterval = setInterval(tick, 300);
+  }
+
+  function handleOverlayChange(){
+    if(getMode() !== 'display') return;
+    const key = overlayState.type + '|' + (overlayState.startedAt || '');
+    if(key === lastOverlayKey) return;
+    lastOverlayKey = key;
+    if(overlayState.type === 'none') renderStageIdle();
+    else if(overlayState.type === 'video') renderStageVideo(overlayState);
+    else if(overlayState.type === 'hint') renderStageHint(overlayState);
+  }
+
+  function renderStageIdle(){
+    const stage = document.getElementById('stage');
+    if(!stage) return;
+    stage.className = 'stage stage-idle';
+    stage.innerHTML = `<div class="big-clock mono" id="main-clock">00:00</div><div class="stage-label">Time Remaining</div>`;
+  }
+  function renderStageVideo(ov){
+    const stage = document.getElementById('stage');
+    if(!stage) return;
+    stage.className = 'stage';
+    stage.style.background = '#000';
+    stage.innerHTML = `<video class="overlay-video" id="ov-video" src="${escapeHtml(ov.content)}" autoplay></video>
+      <div class="corner-timer mono" id="corner-clock">00:00</div>`;
+    document.getElementById('ov-video').onended = () => { socket.emit('overlay:update', DEFAULT_OVERLAY); };
+  }
+  function renderStageHint(ov){
+    const stage = document.getElementById('stage');
+    if(!stage) return;
+    stage.className = 'stage stage-idle';
+    stage.innerHTML = `<div class="overlay-hint"><div class="eyebrow">HINT</div><div class="content">${escapeHtml(ov.content)}</div></div>
+      <div class="corner-timer mono" id="corner-clock">00:00</div>`;
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
